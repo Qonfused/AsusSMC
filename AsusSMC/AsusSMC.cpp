@@ -117,6 +117,9 @@ bool AsusSMC::start(IOService *provider) {
     if (registerPowerDriver(this, powerStates, 2) != kIOReturnSuccess) {
         fanControlSupported = false;
         SYSLOG("atk", "Failed to register power management");
+    } else if (screenPadSupported && checkKernelArgument("-asussmcpadsteps")) {
+        allowScreenPadSteps = true;
+        setProperty("ScreenPadStepSupported", true);
     }
     setProperty("FanControlSupported", fanControlSupported);
 
@@ -593,12 +596,13 @@ void AsusSMC::cycleScreenPadBrightness() {
     }
 }
 
-void AsusSMC::stepScreenPadBrightness(bool brighter) {
+bool AsusSMC::stepScreenPadBrightness(bool brighter, bool fromMenu) {
     int level = screenPadBrightness;
     if (level < 0) {
+        if (fromMenu) return false;
         level = readScreenPadValue(ASUS_WMI_DEVID_SCREENPAD_LIGHT);
         if (level < 0) {
-            return;
+            return false;
         }
     }
     // Firmware can start between detents or at a level set by Switch Windows.
@@ -607,11 +611,13 @@ void AsusSMC::stepScreenPadBrightness(bool brighter) {
     step = brighter ? min(step + 1, BrightnessSteps) : max(step - 1, 0);
     int next = (step * ScreenPadMaxBrightness + BrightnessSteps / 2) /
         BrightnessSteps;
-    if (next == level || setScreenPadBrightness(static_cast<uint8_t>(next))) {
-        preferredScreenPadBrightness = next;
-        screenPadBrightnessPending = true;
-        kev.sendMessage(kDaemonScreenPadBrightness, step, BrightnessSteps);
-    }
+    // Only the physical keys may dim the ScreenPad to zero.
+    if (fromMenu && (step == 0 || next == level)) return false;
+    if (next != level && !setScreenPadBrightness(static_cast<uint8_t>(next))) return false;
+    preferredScreenPadBrightness = next;
+    screenPadBrightnessPending = true;
+    kev.sendMessage(kDaemonScreenPadBrightness, step, BrightnessSteps);
+    return true;
 }
 
 void AsusSMC::handleBrightnessKey(bool brighter) {
@@ -626,20 +632,20 @@ void AsusSMC::handleBrightnessKey(bool brighter) {
                                 kHIDUsage_AV_TopCase_BrightnessDown);
 }
 
+static bool screenPadDesktopUnlocked() {
+    auto locked = IORegistryEntry::getRegistryRoot()->copyProperty(
+        "IOConsoleLocked");
+    bool atDesktop = locked == kOSBooleanFalse;
+    OSSafeReleaseNULL(locked);
+    return atDesktop;
+}
+
 IOReturn AsusSMC::routeBrightnessKey(bool brighter) {
     if (suspended) {
         return kIOReturnSuccess;
     }
     if (brightnessAgent == BrightnessAgent::Offline || !screenPadSupported ||
-        screenPadPower != 1) {
-        return kIOReturnUnsupported;
-    }
-
-    auto locked = IORegistryEntry::getRegistryRoot()->copyProperty(
-        "IOConsoleLocked");
-    bool atDesktop = locked == kOSBooleanFalse;
-    OSSafeReleaseNULL(locked);
-    if (!atDesktop) {
+        screenPadPower != 1 || !screenPadDesktopUnlocked()) {
         return kIOReturnUnsupported;
     }
 
@@ -954,6 +960,28 @@ IOReturn AsusSMC::setProperties(OSObject *properties) {
     if (dict && (dict->getObject(AsusSMCBrightnessRoutingReady) ||
                  dict->getObject(AsusSMCBrightnessRoutingReply))) {
         return acceptBrightnessReply(dict);
+    }
+    OSObject *direction = dict ? dict->getObject("ScreenPadBrightnessUp") : nullptr;
+    if (direction) {
+        if (dict->getCount() != 1 || (direction != kOSBooleanTrue && direction != kOSBooleanFalse)) {
+            return kIOReturnBadArgument;
+        }
+        if (!allowScreenPadSteps) return kIOReturnUnsupported;
+        if (!command_gate || isInactive()) return kIOReturnNotReady;
+        bool brighter = direction == kOSBooleanTrue;
+        return command_gate->runAction(
+            [](OSObject *owner, void *arg, void *, void *, void *) -> IOReturn {
+                auto self = static_cast<AsusSMC *>(owner);
+                if (self->suspended || !self->screenPadSupported || self->screenPadPower != 1) {
+                    return kIOReturnNotReady;
+                }
+                if (IOUserClient::clientHasPrivilege(current_task(), "consolesession") != kIOReturnSuccess ||
+                    !screenPadDesktopUnlocked()) {
+                    return kIOReturnNotPrivileged;
+                }
+                return self->stepScreenPadBrightness(*static_cast<bool *>(arg), true) ?
+                    kIOReturnSuccess : kIOReturnError;
+            }, &brighter);
     }
     OSObject *value = dict ? dict->getObject("FanMode") : nullptr;
     if (!value) {

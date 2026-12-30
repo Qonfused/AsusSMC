@@ -114,7 +114,7 @@ private:
     bool setScreenPadBrightness(uint8_t level);
     void setScreenPadPower(bool enabled);
     void cycleScreenPadBrightness();
-    void stepScreenPadBrightness(bool brighter);
+    bool stepScreenPadBrightness(bool brighter, bool fromMenu = false);
     void handleBrightnessKey(bool brighter);
     IOReturn routeBrightnessKey(bool brighter);
     IOReturn acceptBrightnessReply(OSDictionary *properties);
@@ -181,6 +181,7 @@ private:
     enum class BrightnessAgent { Offline, Ready, Unresponsive };
     BrightnessAgent brightnessAgent {BrightnessAgent::Offline};
     bool screenPadSupported {false};
+    bool allowScreenPadSteps {false};
     int screenPadPower {-1}; // -1 when firmware status is unavailable.
     bool screenPadDimming {true};
     IOService *nvram {nullptr};

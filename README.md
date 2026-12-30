@@ -42,6 +42,8 @@ On a ZenBook Duo, press Switch Windows to toggle between Automatic and Full Spee
 
 With AsusSMCDaemon running, move the pointer onto the ScreenPad and press the usual brightness keys (F4/F5 on the UX481) to dim or brighten it in 16 steps. The brightness indicator appears on the lower panel. Moving the pointer back to the primary display returns those keys to macOS. Before login or when the displays are mirrored, macOS handles them as usual.
 
+The optional `-asussmcpadsteps` boot argument lets applications in the active, unlocked console session request one brightness step on a powered ScreenPad. With the option enabled, look for `ScreenPadStepSupported` on AsusSMC. Set only `ScreenPadBrightnessUp` to a Boolean (`true` for brighter, `false` for dimmer). The lowest application step is 1 of 16. The physical keys retain their full range. The driver remembers accepted changes just like key presses. This interface is off by default and is not restricted to a particular app.
+
 Install the matching AsusSMCDaemon to enable pointer-based brightness control. The dedicated Switch Windows and ScreenPad buttons also work before login. If your EFI handles these buttons in ACPI, restore the firmware’s original `_Q31` and `_Q32` methods so AsusSMC can receive their notifications.
 
 AsusSMC handles Fn Lock when ASUS WMI reports that BIOS permits it. On ScreenPad models with Fn Lock support, AsusSMC starts in unlocked mode so the brightness keys work without holding Fn. The first Fn+Esc locks the function row. Further presses toggle it, and AsusSMC restores the last selection after sleep. On keyboards with a single illumination key, AsusSMC uses the existing `SKBV` brightness control and reverses direction at either end of the macOS brightness range.
