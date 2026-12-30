@@ -886,12 +886,9 @@ bool AsusSMC::readFanSpeed(uint32_t index, uint32_t &speed) {
 }
 
 void AsusSMC::refreshFan() {
-    if (suspended) {
-        return;
-    }
     for (uint32_t i = 0; i < fanCount; ++i) {
         uint32_t speed = InvalidFanSpeed;
-        if (!readFanSpeed(i, speed)) {
+        if (suspended || !readFanSpeed(i, speed)) {
             speed = InvalidFanSpeed;
         }
         atomic_store_explicit(&currentFanSpeed[i], speed, memory_order_release);
@@ -992,6 +989,8 @@ void AsusSMC::updatePowerState(bool sleeping) {
             bool wasSuspended = self->suspended;
             self->suspended = *static_cast<bool *>(argument);
             if (self->suspended) {
+                // Invalidate both RPM interfaces until the first good poll after wake.
+                self->refreshFan();
                 self->screenPadBrightnessPending = true;
                 self->syncScreenPadBrightness();
                 BrightnessRequest *request;
