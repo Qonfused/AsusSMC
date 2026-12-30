@@ -338,10 +338,12 @@ void AsusSMC::initATKDevice() {
                       !(status & ASUS_WMI_FNLOCK_BIOS_DISABLED);
 }
 
-void AsusSMC::setFnLock(bool enabled) {
+void AsusSMC::setFnLock(bool enabled, bool hotkey) {
     if (wmi_evaluate_method(ASUS_WMI_METHODID_DEVS, ASUS_WMI_DEVID_FNLOCK, enabled) == 1) {
         fnLockMode = enabled;
         setProperty("FnLock", enabled);
+        if (hotkey)
+            kev.sendMessage(kDaemonFnLock, enabled, 0);
     } else {
         SYSLOG("atk", "Failed to set Fn Lock to %u", static_cast<unsigned>(enabled));
     }
@@ -550,7 +552,7 @@ bool AsusSMC::setScreenPadBrightness(uint8_t level) {
     return true;
 }
 
-void AsusSMC::setScreenPadPower(bool enabled) {
+void AsusSMC::setScreenPadPower(bool enabled, bool hotkey) {
     if (wmi_evaluate_method(ASUS_WMI_METHODID_DEVS,
             ASUS_WMI_DEVID_SCREENPAD, enabled ? 1 : 0) != 1) {
         SYSLOG("screenpad", "Firmware declined power %s",
@@ -567,6 +569,8 @@ void AsusSMC::setScreenPadPower(bool enabled) {
         // at boot or firmware declined our second write.
         readScreenPadState();
     }
+    if (hotkey && screenPadPower == enabled)
+        kev.sendMessage(kDaemonScreenPadPower, enabled, 0);
 }
 
 void AsusSMC::cycleScreenPadBrightness() {
@@ -1098,7 +1102,7 @@ void AsusSMC::handleMessage(int code) {
                         if (switchWindows) {
                             self->cycleScreenPadBrightness();
                         } else {
-                            self->setScreenPadPower(self->screenPadPower == 0);
+                            self->setScreenPadPower(self->screenPadPower == 0, true);
                         }
                         return kIOReturnSuccess;
                     }, &code);
@@ -1117,7 +1121,7 @@ void AsusSMC::handleMessage(int code) {
                         if (*static_cast<int *>(argument) == 0x86) {
                             self->applyBatteryLimit(true);
                         } else {
-                            self->setFnLock(self->fnLockMode <= 0);
+                            self->setFnLock(self->fnLockMode <= 0, true);
                         }
                         return kIOReturnSuccess;
                     }, &code);
@@ -1233,6 +1237,8 @@ void AsusSMC::applyBatteryLimit(bool toggle) {
     }
     atomic_store(&batteryLimit.applied, limit);
     setProperty("BatteryConservativeMode", limit == 80);
+    if (toggle)
+        kev.sendMessage(kDaemonChargeLimit, limit, 0);
 }
 
 void AsusSMC::displayOff() {

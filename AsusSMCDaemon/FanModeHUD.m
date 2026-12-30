@@ -33,6 +33,7 @@ static NSImage *fanIcon(void) {
 @end
 
 @implementation FanModeHUD {
+    NSImageView *icon;
     NSTextField *modeLabel;
     NSViewAnimation *fade;
 }
@@ -70,7 +71,7 @@ static NSImage *fanIcon(void) {
     }];
     self.contentView = bezel;
 
-    NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(42, 54, 76, 76)];
+    icon = [[NSImageView alloc] initWithFrame:NSMakeRect(42, 54, 76, 76)];
     icon.image = fanIcon();
     icon.image.template = YES;
     icon.imageScaling = NSImageScaleProportionallyUpOrDown;
@@ -89,15 +90,32 @@ static NSImage *fanIcon(void) {
     return self;
 }
 
-- (void)showMode:(enum AsusSMCFanMode)mode {
+- (void)showMessage:(const struct AsusSMCMessage *)message {
     NSScreen *screen = NSScreen.screens.firstObject;
-    if (!screen)
+    if (!screen || message->y != 0)
         return;
-    switch (mode) {
-        case FanModeAutomatic: modeLabel.stringValue = @"Automatic"; break;
-        case FanModeFullSpeed: modeLabel.stringValue = @"Full Speed"; break;
+    int value = message->x;
+    switch (message->type) {
+        case kDaemonFanMode:
+            if (value != FanModeAutomatic && value != FanModeFullSpeed) return;
+            modeLabel.stringValue = value == FanModeAutomatic ? @"Automatic" : @"Full Speed";
+            break;
+        case kDaemonChargeLimit:
+            if (value != 80 && value != 100) return;
+            modeLabel.stringValue = value == 80 ? @"80% charge limit" : @"100% charge limit";
+            break;
+        case kDaemonFnLock:
+            if (value != 0 && value != 1) return;
+            modeLabel.stringValue = value ? @"Fn Lock on" : @"Fn Lock off";
+            break;
+        case kDaemonScreenPadPower:
+            if (value != 0 && value != 1) return;
+            modeLabel.stringValue = value ? @"ScreenPad on" : @"ScreenPad off";
+            break;
         default: return;
     }
+    icon.hidden = message->type != kDaemonFanMode;
+    [modeLabel setFrameOrigin:NSMakePoint(0, icon.hidden ? 69 : 22)];
 
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(fadeOut) object:nil];
     [fade stopAnimation];

@@ -17,7 +17,11 @@ enum AsusSMCMessageType {
     // x identifies the press. Reply with (x << 1) | pointerIsOnScreenPad.
     kDaemonChooseBrightnessDisplay = 6,
     // x carries the fan mode selected by the hotkey.
-    kDaemonFanMode = 7
+    kDaemonFanMode = 7,
+    // Hotkey feedback only. x is 0/1 for switches or 80/100 for the charge limit.
+    kDaemonFnLock = 8,
+    kDaemonChargeLimit = 9,
+    kDaemonScreenPadPower = 10
 };
 
 enum AsusSMCFanMode {
