@@ -48,6 +48,8 @@ AsusSMC handles Fn Lock when ASUS WMI reports that BIOS permits it. On ScreenPad
 
 To use the MyASUS key (Fn+F12 on the UX481) to switch between 80% and full charging, declare `Name (BKEY, One)` under `\_SB.ATKD`. This binding requires firmware charge-limit support.
 
+On an unlocked desktop, the matching AsusSMCDaemon shows the Fn Lock, ScreenPad power or charge limit setting after firmware accepts a key press. The charge limit is a request, not a battery reading. Startup and wake restoration do not trigger these indicators.
+
 #### Fan control
 
 AsusSMC can select Automatic or Full Speed when firmware provides the ASUS WMI CPU fan-control interface. Automatic lets firmware adjust speed according to temperature, while Full Speed requests maximum speed. Which fans respond depends on the firmware implementation.

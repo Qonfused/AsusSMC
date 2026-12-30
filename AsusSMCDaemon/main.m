@@ -231,6 +231,9 @@ static void receiveEvent(int systemSocket, io_service_t service) {
                                BSGraphicBacklightMeter,
                                OSDGraphicBacklight);
             break;
+        case kDaemonFnLock:
+        case kDaemonChargeLimit:
+        case kDaemonScreenPadPower:
         case kDaemonFanMode: {
             NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
             if ([session[(__bridge NSString *)kCGSessionOnConsoleKey] boolValue] &&
@@ -239,7 +242,7 @@ static void receiveEvent(int systemSocket, io_service_t service) {
                 static FanModeHUD *hud;
                 if (!hud)
                     hud = [[FanModeHUD alloc] init];
-                [hud showMode:message->x];
+                [hud showMessage:message];
             }
             break;
         }

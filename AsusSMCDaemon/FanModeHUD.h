@@ -2,5 +2,5 @@
 #import "../Global/AsusSMCMessage.h"
 
 @interface FanModeHUD : NSPanel
-- (void)showMode:(enum AsusSMCFanMode)mode;
+- (void)showMessage:(const struct AsusSMCMessage *)message;
 @end

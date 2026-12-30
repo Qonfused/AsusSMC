@@ -112,7 +112,7 @@ private:
     void syncScreenPadBrightness();
     int readScreenPadValue(uint32_t device);
     bool setScreenPadBrightness(uint8_t level);
-    void setScreenPadPower(bool enabled);
+    void setScreenPadPower(bool enabled, bool hotkey = false);
     void cycleScreenPadBrightness();
     void stepScreenPadBrightness(bool brighter);
     void handleBrightnessKey(bool brighter);
@@ -122,7 +122,7 @@ private:
 
     void startATKDevice();
     void readKeyboardBacklightDirection();
-    void setFnLock(bool enabled);
+    void setFnLock(bool enabled, bool hotkey = false);
     
     bool refreshALS(bool post);
     void initFans();
